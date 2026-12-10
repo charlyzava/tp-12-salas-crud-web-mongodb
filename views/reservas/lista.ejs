@@ -1,0 +1,30 @@
+<header class="cabecera-pagina">
+  <div>
+    <p class="etiqueta"><%= seccion %></p>
+    <h1><%= titulo %></h1>
+  </div>
+  <a class="boton" href="/reservas/nueva">Nueva reserva</a>
+</header>
+
+<% if (reservas.length === 0) { %>
+<p>No hay reservas registradas</p>
+<% } else { %>
+<section class="grilla" aria-label="Reservas registradas">
+  <% reservas.forEach(reserva => { %>
+  <article class="tarjeta">
+    <h2><%= reserva.id %> - <%= reserva.estudiante %></h2>
+    <p><%= reserva.email %></p>
+    <p><%= reserva.fecha %></p>
+    <p><%= reserva.sala %></p>
+    <p><%= reserva.turno %></p>
+    <p><%= reserva.personas %> persona(s)</p>
+    <p>Estado: <%= reserva.estado %></p>
+    <p>
+      <a href="/reservas/<%= reserva.id %>">Ver detalle</a>
+      · <a href="/reservas/<%= reserva.id %>/estado">Cambiar estado</a>
+      · <a href="/reservas/<%= reserva.id %>/eliminar">Eliminar</a>
+    </p>
+  </article>
+  <% }); %>
+</section>
+<% } %>
