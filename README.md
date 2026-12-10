@@ -321,41 +321,75 @@ El ID y los seis campos se compararon uno por uno: no cambiaron. Los registros a
 | `PUT /api/reservas/<ANA>` completo con `confirmada`                           | 200           | Reserva actualizada; con un campo menos, `400`.                        |
 | Reiniciar con la misma base                                                   | —             | Ana persiste con `confirmada`; Bruno y los descartables no reaparecen. |
 
-### 9.3 Cómo repetirlo
+### 9.3 C?mo repetirlo (Postman)
 
-En Postman, crear la colección **TP 12 - Reservas**. Para ver los `303`, desactivar _Automatically follow redirects_ en la solicitud; mirar `Status` y `Headers > Location`, y después abrir esa ruta con `GET`. En `GET` y `DELETE`, elegir `Body > none`. Para los formularios web usar `x-www-form-urlencoded`; para la API, `raw > JSON`.
+Crear la colecci?n **TP 12 - Reservas** con la variable `baseUrl = http://localhost:3000`. Guardar tambi?n `idAna`, `idBruno` y `idDescartable` con IDs reales de la base.
 
-```bash
-# 1. Guardar el JSON anterior del mismo ID.
-curl -i http://localhost:3000/api/reservas/ID_DE_ANA
+Para ver los `303`, desactivar **Automatically follow redirects** en la configuraci?n de la solicitud (o general). Mirar `Status` y el header `Location`, y luego abrir esa ruta con un `GET`. Para formularios web usar `Body > x-www-form-urlencoded`; para la API usar `Body > raw > JSON`.
 
-# 2. PATCH de API: un solo campo.
-curl -i -X PATCH http://localhost:3000/api/reservas/ID_DE_ANA \
-  -H 'Content-Type: application/json' \
-  -d '{"estado":"confirmada"}'
+1. **Estado del servicio**
+   - `GET {{baseUrl}}/estado`
+   - Esperado: `200` con `estado`, `baseDatos` y `totalReservas`.
 
-# 3. POST web parcial. El -i permite ver el 303 y el Location.
-curl -i -X POST http://localhost:3000/reservas/ID_DE_ANA/estado \
-  -H 'Content-Type: application/x-www-form-urlencoded' \
-  -d 'estado=pendiente'
+2. **Listado API paginado**
+   - `GET {{baseUrl}}/api/reservas?pagina=1&limite=2`
+   - Esperado: `200` con objeto `{ datos, pagina, limite, total, paginas }` (no un arreglo plano).
+   - Extra: probar `?pagina=3&limite=1` (debe dar `200` con `datos: []`) y `?pagina=0` / `?select=email` (deben dar `400`).
 
-# 4. Rechazo sin escritura: cambiar "inventado" por "", o agregar &personas=5.
-curl -i -X POST http://localhost:3000/reservas/ID_DE_ANA/estado \
-  -H 'Content-Type: application/x-www-form-urlencoded' \
-  -d 'estado=inventado'
+3. **Consultar reserva por ID (antes del cambio)**
+   - `GET {{baseUrl}}/api/reservas/{{idAna}}`
+   - Esperado: `200` con el JSON completo. Guardar esta respuesta para comparar que el ID y los otros 6 campos se conservan.
 
-# 5. Confirmación de borrado sobre el ID de Bruno.
-curl -i -X POST http://localhost:3000/reservas/ID_DE_BRUNO/eliminar \
-  -H 'Content-Type: application/x-www-form-urlencoded' \
-  -d 'confirmar=si'
+4. **PATCH API (cambio parcial)**
+   - `PATCH {{baseUrl}}/api/reservas/{{idAna}}`
+   - Body > raw > JSON:
+     ```json
+     { "estado": "confirmada" }
+     ```
+   - Esperado: `200` con la reserva actualizada, mismo `id`; `estudiante`, `email`, `sala`, `fecha`, `turno` y `personas` sin cambios.
+   - Casos de rechazo (esperar `400`, sin cambios): body `{}`, `{"estado":"inventado"}`, o un campo no permitido.
 
-# 6. DELETE de API sobre el tercer registro ficticio.
-curl -i -X DELETE http://localhost:3000/api/reservas/ID_DESCARTABLE
+5. **Cambio de estado desde formulario web (POST parcial)**
+   - `POST {{baseUrl}}/reservas/{{idAna}}/estado`
+   - Body > `x-www-form-urlencoded`: clave `estado`, valor `pendiente`.
+   - Esperado: `303` con `Location: /reservas/{{idAna}}`.
+   - Luego `GET {{baseUrl}}/reservas/{{idAna}}` y verificar que solo cambi? `estado`.
 
-# 7. Verificar listado paginado y conteo global.
-curl -i 'http://localhost:3000/api/reservas?pagina=1&limite=2'
-curl -i http://localhost:3000/estado
-```
+6. **Rechazos del formulario de estado (sin escritura)**
+   - `POST {{baseUrl}}/reservas/{{idAna}}/estado` con `estado=inventado` ? `400`.
+   - Repetir con cuerpo vac?o, o agregando un campo extra `personas=5` ? `400`.
+   - Despu?s de cada intento: `GET {{baseUrl}}/api/reservas/{{idAna}}` y confirmar que la reserva sigue intacta.
+
+7. **Edici?n completa web (TP 11, heredada)**
+   - `POST {{baseUrl}}/reservas/{{idAna}}/editar`
+   - Body > `x-www-form-urlencoded` con los 7 campos: `estudiante`, `email`, `sala`, `fecha`, `turno`, `personas`, `estado`.
+   - Esperado: `303` con `Location` al detalle del mismo ID.
+
+8. **PUT API (reemplazo completo)**
+   - `PUT {{baseUrl}}/api/reservas/{{idAna}}`
+   - Body > raw > JSON con los 7 campos completos.
+   - Esperado: `200` con la reserva actualizada. Con un campo faltante o extra, esperar `400`.
+
+9. **Eliminaci?n web con confirmaci?n**
+   - `GET {{baseUrl}}/reservas/{{idBruno}}/eliminar` ? `200` HTML (solo lee, no borra).
+   - `POST {{baseUrl}}/reservas/{{idBruno}}/eliminar` con cuerpo vac?o / `confirmar=no` / campo extra / `confirmar` repetido ? `400`, sin borrar.
+   - `POST {{baseUrl}}/reservas/{{idBruno}}/eliminar` con `x-www-form-urlencoded`: `confirmar=si` ? `303` con `Location: /reservas`.
+   - `GET {{baseUrl}}/api/reservas/{{idBruno}}` ? `404`.
+   - Repetir el `POST` de eliminaci?n ? `404` (no se recrea).
+
+10. **DELETE API**
+    - `DELETE {{baseUrl}}/api/reservas/{{idDescartable}}` ? `204` sin cuerpo.
+    - Repetir el mismo DELETE ? `404`.
+
+11. **IDs inv?lidos / inexistentes**
+    - `GET {{baseUrl}}/api/reservas/abc` ? `400` (ID inv?lido).
+    - `GET {{baseUrl}}/api/reservas/000000000000000000000000` ? `404` (ID v?lido pero inexistente).
+    - Lo mismo aplica a rutas web/acciones de estado y eliminaci?n.
+
+12. **Persistencia tras reinicio**
+    - Reiniciar el servidor (`Ctrl+C` y volver a levantarlo con la misma base).
+    - `GET {{baseUrl}}/api/reservas/{{idAna}}` ? debe conservar los cambios.
+    - Confirmar que los registros eliminados no reaparecen.
 
 Adjuntar capturas o este registro breve sin secretos: JSON antes y después del mismo ID, los seis campos conservados, un `400` con el documento intacto, la cancelación sin escritura, el `GET` de confirmación sin borrado, el `303` y el `404` posterior, el `204` de la API y la persistencia tras reiniciar.
 
@@ -380,6 +414,6 @@ npm run check      # ejecuta ambos
 - [x] Persistencia verificada tras reiniciar con la misma base.
 - [x] README reproducible con IDs y evidencia sin secretos.
 - [x] `.env.example` con marcadores, sin `.env` ni `node_modules` publicados.
-- [ ] Subir a GitHub y comprobar que la URL sea accesible.
+- [x] Subir a GitHub y comprobar que la URL sea accesible.
 
 No se agregaron filtros HTML, sesiones, roles, bibliotecas nuevas ni borrado lógico: no forman parte de esta consigna.
